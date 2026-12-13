@@ -639,7 +639,7 @@ async function seedBadgeSeries() {
     },
   ];
   for (const s of series) {
-    await BadgeSeries.findOneAndUpdate({ slug: s.slug }, s, { upsert: true, new: true });
+    await BadgeSeries.findOneAndUpdate({ slug: s.slug }, s, { upsert: true, returnDocument: "after" });
   }
   // Remove deprecated series so the all-badges page doesn't display them
   await BadgeSeries.deleteMany({ slug: { $nin: series.map((s) => s.slug) } });
@@ -728,7 +728,7 @@ async function evaluateBadges(humanId) {
       await UserBadge.findOneAndUpdate(
         { human: humanId, seriesSlug: slug },
         { human: humanId, seriesSlug: slug, level: newLevel },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: "after" }
       );
       const series = seriesMap[slug];
       const levelDef = series?.levels.find((l) => l.level === newLevel);
@@ -1245,14 +1245,24 @@ app.put("/api/cars/:id", requireAuth, async (req, res) => {
       if (yearError) return res.status(400).json({ error: yearError });
     }
 
-    const { colorInfo, ...updateFields } = req.body;
-    // Normalize colorInfo if supplied
+    const { colorInfo } = req.body;
+    // Only copy known fields: spreading req.body would let a client send Mongo
+    // update operators like $unset.
+    const updateFields = {};
+    for (const key of ["model", "year", "nickname", "transmission", "trim", "drivetrain", "vin"]) {
+      const value = req.body[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string" && typeof value !== "number") {
+        return res.status(400).json({ error: `invalid ${key}` });
+      }
+      updateFields[key] = value;
+    }
     if (colorInfo !== undefined) {
       updateFields.colorInfo = colorInfo && colorInfo.name
         ? { name: String(colorInfo.name).trim(), hex: colorInfo.hex || undefined, isCustom: !!colorInfo.isCustom }
         : null;
     }
-    const updated = await Car.findByIdAndUpdate(req.params.id, updateFields, { new: true, runValidators: true })
+    const updated = await Car.findByIdAndUpdate(req.params.id, updateFields, { returnDocument: "after", runValidators: true })
       .populate(CAR_MODEL_POPULATE);
     if (!updated) return res.status(404).json({ error: "Car not found" });
     res.json(await attachOwnership(updated));
@@ -1343,7 +1353,7 @@ app.patch("/api/cars/:id/thumbnail", requireAuth, async (req, res) => {
     const updated = await Car.findByIdAndUpdate(
       req.params.id,
       { thumbnailPhoto: photoId || null },
-      { new: true }
+      { returnDocument: "after" }
     ).populate(CAR_MODEL_POPULATE);
     if (!updated) return res.status(404).json({ error: "Car not found" });
     res.json(await attachOwnership(updated));
@@ -1400,7 +1410,7 @@ app.patch("/api/ownerships/:id/end", requireAuth, async (req, res) => {
     const record = await Ownership.findByIdAndUpdate(
       req.params.id,
       { to },
-      { new: true }
+      { returnDocument: "after" }
     ).populate("owner", "name email");
     if (!record) return res.status(404).json({ error: "Ownership not found" });
     res.json(record);
@@ -1941,7 +1951,7 @@ app.post("/api/wishlist", requireAuth, async (req, res) => {
     const item = await WishlistItem.findOneAndUpdate(
       { human, model },
       { human, model, yearFrom: yf, yearTo: yt },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
     res.status(201).json(item);
   } catch (err) {

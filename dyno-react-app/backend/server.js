@@ -1245,8 +1245,18 @@ app.put("/api/cars/:id", requireAuth, async (req, res) => {
       if (yearError) return res.status(400).json({ error: yearError });
     }
 
-    const { colorInfo, ...updateFields } = req.body;
-    // Normalize colorInfo if supplied
+    const { colorInfo } = req.body;
+    // Only copy known fields: spreading req.body would let a client send Mongo
+    // update operators like $unset.
+    const updateFields = {};
+    for (const key of ["model", "year", "nickname", "transmission", "trim", "drivetrain", "vin"]) {
+      const value = req.body[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string" && typeof value !== "number") {
+        return res.status(400).json({ error: `invalid ${key}` });
+      }
+      updateFields[key] = value;
+    }
     if (colorInfo !== undefined) {
       updateFields.colorInfo = colorInfo && colorInfo.name
         ? { name: String(colorInfo.name).trim(), hex: colorInfo.hex || undefined, isCustom: !!colorInfo.isCustom }

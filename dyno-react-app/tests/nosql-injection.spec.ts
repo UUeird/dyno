@@ -33,6 +33,21 @@ test.describe("NoSQL injection guards", () => {
     }
   });
 
+  test("PUT /api/cars/:id ignores update operators and rejects object values", async () => {
+    const carUrl = `${API}/cars/${FIXTURES.cars.civic}`;
+    const { data: before } = await axios.put(carUrl, {});
+    const { data: after } = await axios.put(carUrl, { $unset: { model: "", year: "" } });
+    expect(after.year).toBe(before.year);
+    expect(after.model).toBeTruthy();
+
+    try {
+      await axios.put(carUrl, { nickname: { $ne: null } });
+      throw new Error("should have 400'd");
+    } catch (err: any) {
+      expect(err.response?.status).toBe(400);
+    }
+  });
+
   test("DELETE /api/wishlist rejects an operator object as model", async () => {
     try {
       await axios.delete(`${API}/wishlist`, { data: { model: { $ne: null } } });

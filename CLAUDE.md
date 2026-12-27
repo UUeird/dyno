@@ -9,15 +9,11 @@ For deeper reference:
 - **[docs/api.md](docs/api.md)** — full endpoint reference
 - **The tada board** — what's queued up next, as a kanban board, hosted at
   `https://app.tada-ai.app` (project `dyno`). View/edit it with
-  the tada MCP server, wired in `.mcp.json`. That file is gitignored (it references the
-  per-machine `${TADA_HOME}` path), so set it up on a fresh clone: `cp .mcp.json.example
-  .mcp.json`, set `--owner-email` to your tada account email, then export `TADA_HOME`
-  (path to your local tada checkout, containing `app/mcp/server.ts`, with `npm install`
-  run in `app/`) in your shell profile. The server talks to MongoDB directly and acts as
-  the `--owner-email` user — there is no API key. `--prod` makes it read
-  `PROD_MONGODB_URI` from the gitignored `$TADA_HOME/app/.env.local`; set that once in
-  the tada repo. Restart Claude Code after changing the env or `.mcp.json` so the MCP
-  server re-launches.
+  the tada MCP server, wired in `.mcp.json`. That file is gitignored, so set it up on a
+  fresh clone: `cp .mcp.json.example .mcp.json`, restart Claude Code, then run `/mcp`,
+  pick `tada` and sign in. It connects to tada's hosted server, and the `X-Tada-Board`
+  header names this project's board. You act as whoever signed in, so there is no key or
+  local tada checkout to set up.
 
 ## Repo layout
 
